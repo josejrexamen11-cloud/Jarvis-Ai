@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090f1d"><title>JARVIS AI</title>
+<style>
+:root{color-scheme:dark;--bg:#090f1d;--panel:#111c2e;--line:#263750;--text:#e8f0ff;--muted:#9aacc7}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1b3656,var(--bg) 65%);color:var(--text);font:15px/1.5 system-ui,sans-serif;min-height:100vh}
+main{max-width:960px;margin:auto;padding:24px 18px;height:100dvh;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}.orb{width:38px;height:38px;border:1px solid #4c9bca;border-radius:50%;display:grid;place-items:center;color:#58b8ed;box-shadow:0 0 22px #2676a455;font-weight:800}
+h1{font-size:19px;letter-spacing:.22em;margin:0}small,.muted{color:var(--muted)}
+select,button,textarea{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+#chat{flex:1;overflow:auto;padding:22px 2px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:86%;padding:13px 16px;border:1px solid var(--line);border-radius:15px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.user{align-self:flex-end;background:#153354;border-color:#28547c}.assistant{align-self:flex-start;background:#111c2e}
+#status{font-size:12px;color:var(--muted);padding:8px 2px}
+form{display:flex;gap:10px;align-items:flex-end}textarea{flex:1;min-height:54px;max-height:180px;resize:vertical;padding:14px}
+button{background:#15527b;border-color:#2878a8;cursor:pointer;padding:12px 18px;font-weight:600}button:disabled{opacity:.5;cursor:wait}
+footer{font-size:11px;color:var(--muted);padding-top:9px}
+@media(max-width:600px){main{padding:15px 11px}.msg{max-width:96%}header{align-items:flex-start;flex-direction:column}select{width:100%}}
+</style></head>
+<body><main>
+<header><div class="brand"><div class="orb">J</div><div><h1>JARVIS</h1><small>Multi-model intelligence interface</small></div></div>
+<label class="muted">PROVIDER&nbsp;<select id="provider"><option value="auto">Automatic fallback</option><option value="anthropic">Claude</option><option value="openai">OpenAI</option><option value="ollama">Local Ollama</option></select></label></header>
+<section id="chat" aria-live="polite"><div class="msg assistant">JARVIS online. Choose a provider or use automatic fallback. Add API keys to the server .env file.</div></section>
+<div id="status">Checking providers…</div>
+<form id="form"><textarea id="input" placeholder="Send a message… (Enter to send, Shift+Enter for newline)" required></textarea><button id="send">Send</button></form>
+<footer>Cloud providers have their own billing and rate limits. Local Ollama usage depends on your hardware.</footer>
+</main>
+<script>
+const chat=document.querySelector('#chat'),form=document.querySelector('#form'),input=document.querySelector('#input'),send=document.querySelector('#send'),statusEl=document.querySelector('#status'),provider=document.querySelector('#provider');
+const history=[];
+function add(role,text){const n=document.createElement('div');n.className='msg '+role;n.textContent=text;chat.appendChild(n);chat.scrollTop=chat.scrollHeight;return n}
+async function refresh(){try{const d=await fetch('/api/status').then(r=>r.json()),p=d.providers;statusEl.textContent='Claude: '+(p.anthropic.configured?'ready':'no key')+' · OpenAI: '+(p.openai.configured?'ready':'no key')+' · Ollama model: '+p.ollama.model}catch{statusEl.textContent='Cannot reach JARVIS server.'}}
+form.addEventListener('submit',async e=>{e.preventDefault();const text=input.value.trim();if(!text)return;history.push({role:'user',content:text});add('user',text);input.value='';send.disabled=true;send.textContent='Working…';const pending=add('assistant','Processing…');
+try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history,provider:provider.value})}),d=await r.json();if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:(d.detail?.message||JSON.stringify(d.detail)));pending.textContent=d.reply;history.push({role:'assistant',content:d.reply});statusEl.textContent='Response from '+d.model+(d.fallbacks?.length?' · '+d.fallbacks.length+' fallback attempt(s)':'')}
+catch(err){pending.textContent='Request failed: '+err.message;history.pop()}finally{send.disabled=false;send.textContent='Send';input.focus();chat.scrollTop=chat.scrollHeight}});
+input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});refresh();
+</script></body></html>
