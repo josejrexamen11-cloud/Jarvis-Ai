@@ -22,7 +22,7 @@ footer{font-size:11px;color:var(--muted);padding-top:9px}
 </style></head>
 <body><main>
 <header><div class="brand"><div class="orb">J</div><div><h1>JARVIS</h1><small>Claude + GPT interface</small></div></div>
-<label class="muted">PROVIDER&nbsp;<select id="provider"><option value="auto">Automatic fallback</option><option value="anthropic">Claude</option><option value="openai">GPT</option></select></label></header>
+<label class="muted">PROVIDER&nbsp;<select id="provider"><option value="auto">Automatic fallback</option><option value="claude">Claude</option><option value="gpt">GPT</option></select></label></header>
 <section id="chat" aria-live="polite"><div class="msg assistant">JARVIS online. Choose Claude, GPT, or automatic fallback. Add API keys to the server .env file.</div></section>
 <div id="status">Checking providers…</div>
 <form id="form"><textarea id="input" placeholder="Send a message… (Enter to send, Shift+Enter for newline)" required></textarea><button id="send">Send</button></form>
@@ -32,7 +32,7 @@ footer{font-size:11px;color:var(--muted);padding-top:9px}
 const chat=document.querySelector('#chat'),form=document.querySelector('#form'),input=document.querySelector('#input'),send=document.querySelector('#send'),statusEl=document.querySelector('#status'),provider=document.querySelector('#provider');
 const history=[];
 function add(role,text){const n=document.createElement('div');n.className='msg '+role;n.textContent=text;chat.appendChild(n);chat.scrollTop=chat.scrollHeight;return n}
-async function refresh(){try{const d=await fetch('/api/status').then(r=>r.json()),p=d.providers;statusEl.textContent='Claude: '+(p.anthropic.configured?'ready':'no key')+' · GPT: '+(p.openai.configured?'ready':'no key')}catch{statusEl.textContent='Cannot reach JARVIS server.'}}
+async function refresh(){try{const d=await fetch('/api/status').then(r=>r.json()),p=d.providers;statusEl.textContent='Claude: '+(p.claude.configured?'ready':'no key')+' · GPT: '+(p.gpt.configured?'ready':'no key')}catch{statusEl.textContent='Cannot reach JARVIS server.'}}
 form.addEventListener('submit',async e=>{e.preventDefault();const text=input.value.trim();if(!text)return;history.push({role:'user',content:text});add('user',text);input.value='';send.disabled=true;send.textContent='Working…';const pending=add('assistant','Processing…');
 try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history,provider:provider.value})}),d=await r.json();if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:(d.detail?.message||JSON.stringify(d.detail)));pending.textContent=d.reply;history.push({role:'assistant',content:d.reply});statusEl.textContent='Response from '+d.model+(d.fallbacks?.length?' · '+d.fallbacks.length+' fallback attempt(s)':'')}
 catch(err){pending.textContent='Request failed: '+err.message;history.pop()}finally{send.disabled=false;send.textContent='Send';input.focus();chat.scrollTop=chat.scrollHeight}});
