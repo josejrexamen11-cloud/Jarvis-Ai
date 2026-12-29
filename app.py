@@ -16,8 +16,6 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-3-7-sonnet-latest")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 SYSTEM_PROMPT = (
     "You are JARVIS, a precise, capable and technically rigorous AI assistant. "
     "Be direct, distinguish facts from uncertainty, and never claim actions or tests "
@@ -78,19 +76,7 @@ async def openai(messages, system):
     return r.json()["choices"][0]["message"]["content"], f"OpenAI ({OPENAI_MODEL})"
 
 
-async def ollama(messages, system):
-    chat = ([{"role": "system", "content": system}] if system else []) + messages
-    async with httpx.AsyncClient(timeout=180) as client:
-        r = await client.post(
-            f"{OLLAMA_URL}/api/chat",
-            json={"model": OLLAMA_MODEL, "messages": chat, "stream": False},
-        )
-    if r.is_error:
-        raise RuntimeError(f"Ollama HTTP {r.status_code}: {r.text[:300]}")
-    return r.json().get("message", {}).get("content", ""), f"Ollama ({OLLAMA_MODEL})"
-
-
-PROVIDERS = {"anthropic": anthropic, "openai": openai, "ollama": ollama}
+PROVIDERS = {"anthropic": anthropic, "openai": openai}
 
 
 @app.get("/")
@@ -108,7 +94,6 @@ async def status():
     return {"providers": {
         "anthropic": {"configured": bool(ANTHROPIC_API_KEY), "model": CLAUDE_MODEL},
         "openai": {"configured": bool(OPENAI_API_KEY), "model": OPENAI_MODEL},
-        "ollama": {"configured": True, "model": OLLAMA_MODEL, "url": OLLAMA_URL},
     }}
 
 
@@ -116,8 +101,8 @@ async def status():
 async def chat(req: ChatRequest):
     messages = normalize(req.messages)
     if req.provider not in ("auto", *PROVIDERS):
-        raise HTTPException(400, "Provider must be auto, anthropic, openai, or ollama.")
-    order = ["anthropic", "openai", "ollama"] if req.provider == "auto" else [req.provider]
+        raise HTTPException(400, "Provider must be auto, anthropic, or openai.")
+    order = ["anthropic", "openai"] if req.provider == "auto" else [req.provider]
     failures = []
     for name in order:
         try:
